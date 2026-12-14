@@ -1,0 +1,944 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Soluciones FS</title>
+<meta name="claude:search" content="Prototipo de tienda online de hardware gamer en Uruguay: catálogo con filtros y búsqueda, carrito, PCs armadas y un configurador Armá tu PC que avisa qué piezas no son compatibles y si la fuente no alcanza. Estilo gamer oscuro en negro y violeta neón. Parecida a una tienda de componentes de PC o a PCPartPicker. Productos y precios de ejemplo.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout concept: tienda gamer en negro y violeta neón. Cabecera y portada casi negras con trazas de placa en violeta y brillo difuso; tarjetas oscuras que se iluminan al pasar el mouse. Un solo look oscuro, a propósito. */
+:root{
+  --bg:#07050d; --surface:#110c1d; --surface-2:#1a1230; --fg:#ece8f7; --muted:#a095bd; --line:#2b2048;
+  --board:#0b0716; --board-2:#150e26; --board-fg:#f1edfb; --board-muted:#a89dc6; --board-line:#33255a; --trace:#b66dff;
+  --accent:#b794ff; --accent-btn:#7c3aed; --accent-fg:#ffffff; --accent-soft:#25164a; --glow:rgba(139,92,246,.45);
+  --ok:#62d69c; --ok-soft:#10382a; --warn:#f2c24f; --warn-soft:#3a2f0e; --bad:#ff8f84; --bad-soft:#431c19;
+  --font-display:'Chakra Petch',system-ui,sans-serif;
+  --font-body:'Barlow',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--fg);font:400 16px/1.5 var(--font-body)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--board)}
+h1,h2,h3{font-family:var(--font-display);line-height:1.15;margin:0;text-wrap:balance}
+p{margin:0}
+ul{list-style:none;margin:0;padding:0}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1200px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.ico{width:1.25em;height:1.25em;flex:none}
+.ico.big{width:56px;height:56px}
+.mono{font-family:var(--font-mono);font-size:.78rem;letter-spacing:.06em;text-transform:uppercase}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:600 .98rem/1 var(--font-display);padding:12px 18px;border-radius:4px;border:1px solid transparent;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn-primary{background:var(--accent-btn);color:var(--accent-fg);box-shadow:0 0 0 1px rgba(182,109,255,.5),0 0 18px -4px var(--glow)}
+.btn-primary:hover{filter:brightness(1.15);box-shadow:0 0 0 1px var(--trace),0 0 26px -2px var(--glow)}
+.btn-ghost{background:transparent;border-color:var(--line);color:var(--fg)}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+.btn-board{background:transparent;border-color:var(--board-line);color:var(--board-fg)}
+.btn-board:hover{border-color:var(--trace)}
+.btn-sm{padding:9px 14px;font-size:.9rem}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+
+/* header */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:var(--board);color:var(--board-fg);border-bottom:1px solid var(--board-line)}
+.top-in{display:grid;gap:10px 18px;align-items:center;padding-block:10px;grid-template-areas:"brand cart" "search search" "nav nav";grid-template-columns:1fr auto}
+.brand{grid-area:brand;display:flex;align-items:center;gap:10px;text-decoration:none}
+.brand .ico{width:30px;height:30px;color:var(--trace);filter:drop-shadow(0 0 6px var(--glow))}
+.brand b{font:700 1.25rem/1 var(--font-display);letter-spacing:.04em;text-transform:uppercase;display:block}
+.brand small{font:500 .68rem/1 var(--font-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--board-muted)}
+.nav{grid-area:nav;display:flex;gap:4px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.nav a{font:600 .95rem/1 var(--font-display);padding:10px 12px;text-decoration:none;color:var(--board-muted);border-bottom:2px solid transparent}
+.nav a:hover{color:var(--board-fg)}
+.nav a[aria-current="page"]{color:var(--board-fg);border-bottom-color:var(--trace);text-shadow:0 0 12px var(--glow)}
+.search{grid-area:search;display:flex;align-items:center;gap:8px;background:var(--board-2);border:1px solid var(--board-line);border-radius:4px;padding:0 10px}
+.search input{flex:1;min-width:0;background:transparent;border:0;padding:10px 0;color:var(--board-fg)}
+.search input::placeholder{color:var(--board-muted)}
+.search input:focus-visible{outline:none}
+.search:focus-within{border-color:var(--trace)}
+.cart-btn{position:relative;display:inline-flex;align-items:center;gap:8px;background:transparent;border:1px solid var(--board-line);color:var(--board-fg);padding:9px 12px;border-radius:4px;cursor:pointer;font:600 .95rem/1 var(--font-display)}
+.cart-btn:hover{border-color:var(--trace)}
+.cart-count{min-width:22px;height:22px;border-radius:11px;background:var(--trace);color:#0b0716;display:inline-grid;place-items:center;font:700 .78rem/1 var(--font-mono);padding:0 6px}
+.cart-count[data-n="0"]{background:var(--board-line);color:var(--board-muted)}
+@media (min-width:900px){
+  .top-in{grid-template-areas:"brand nav search cart";grid-template-columns:auto 1fr minmax(200px,280px) auto}
+  .nav{justify-content:center}
+}
+.proto{background:var(--surface-2);color:var(--muted);border-bottom:1px solid var(--line);font-size:.85rem}
+.proto .wrap{padding-block:6px}
+
+/* hero */
+.hero{position:relative;overflow:hidden;background:radial-gradient(60% 90% at 85% 10%,rgba(124,58,237,.38),transparent 70%),radial-gradient(40% 60% at 0% 100%,rgba(217,70,239,.16),transparent 70%),var(--board);color:var(--board-fg)}
+.traces{position:absolute;inset:0;width:100%;height:100%;color:var(--trace);opacity:.34;-webkit-mask-image:linear-gradient(100deg,transparent 15%,#000 75%);mask-image:linear-gradient(100deg,transparent 15%,#000 75%)}
+.hero-in{position:relative;display:grid;gap:36px;padding-block:56px 64px;align-items:center}
+@media (min-width:900px){.hero-in{grid-template-columns:1.15fr .85fr}}
+.eyebrow{color:#d8b4fe;font:500 .78rem/1 var(--font-mono);letter-spacing:.16em;text-transform:uppercase}
+.hero h1{font-size:clamp(2.2rem,5.4vw,3.9rem);font-weight:700;margin-top:14px;letter-spacing:-.01em;text-transform:uppercase;text-shadow:0 0 28px rgba(139,92,246,.55)}
+.hero p.lead{margin-top:16px;color:var(--board-muted);font-size:1.12rem;max-width:52ch}
+.hero-cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.check{box-shadow:0 0 40px -12px var(--glow);background:var(--board-2);border:1px solid var(--board-line);border-radius:4px;padding:18px}
+.check h2{font:500 .74rem/1 var(--font-mono);letter-spacing:.16em;text-transform:uppercase;color:var(--board-muted)}
+.check li{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--board-line)}
+.check li:last-child{border-bottom:0;padding-bottom:0}
+.dot{width:10px;height:10px;border-radius:50%;margin-top:7px;background:#62d69c}
+.dot.bad{background:#ff8f84}
+.dot.warn{background:#f2c24f}
+.check b{font:600 1rem/1.3 var(--font-display)}
+.check small{grid-column:2;color:var(--board-muted);font-size:.9rem}
+
+/* sections */
+.section{padding-block:56px}
+.section + .section{padding-top:8px}
+.sec-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px 24px;margin-bottom:24px}
+.sec-head h2{font-size:clamp(1.5rem,3vw,2.1rem);font-weight:700}
+.sec-head p{color:var(--muted);margin-top:6px;max-width:58ch}
+.cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.cat{display:flex;flex-direction:column;gap:12px;align-items:flex-start;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:16px;cursor:pointer;min-width:0}
+.cat:hover{border-color:var(--accent)}
+.cat .ico{width:28px;height:28px;color:var(--accent)}
+.cat b{font:600 1rem/1.2 var(--font-display)}
+.cat small{color:var(--muted)}
+
+/* product cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.card{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:4px;min-width:0;overflow:hidden;transition:border-color .2s,box-shadow .2s}
+.card:hover,.cat:hover{border-color:var(--trace);box-shadow:0 0 22px -8px var(--glow)}
+.tile{position:relative;height:116px;background:radial-gradient(70% 90% at 50% 40%,rgba(139,92,246,.22),transparent 75%),var(--surface-2);display:grid;place-items:center;color:var(--accent)}
+.tile-brand{position:absolute;left:12px;bottom:10px;font:500 .72rem/1 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.badge{display:inline-block;font:600 .72rem/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;padding:5px 7px;border-radius:3px}
+.tile .badge{position:absolute;right:10px;top:10px}
+.badge.used{background:var(--warn-soft);color:var(--warn)}
+.badge.out{background:var(--bad-soft);color:var(--bad)}
+.card-body{display:flex;flex-direction:column;gap:10px;padding:14px;flex:1}
+.card h3{font-size:1.02rem;font-weight:600}
+.specs{display:flex;flex-wrap:wrap;gap:6px}
+.specs li{font:500 .72rem/1 var(--font-mono);color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:5px 6px}
+.warranty{font-size:.85rem;color:var(--warn)}
+.buy{display:flex;justify-content:space-between;align-items:end;gap:10px;margin-top:auto;padding-top:6px}
+.price{font:700 1.4rem/1 var(--font-display);font-variant-numeric:tabular-nums;display:block}
+.buy small{display:block;color:var(--muted);font-size:.78rem}
+.buy small.mp,.mp-line{color:var(--accent)}
+.mp-line{display:block;font-size:.92rem;margin-top:2px}
+.lines .mpl{color:var(--accent)}
+.paysel{display:flex;flex-wrap:wrap;gap:8px}
+
+/* catalog */
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px}
+.chip{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 14px;cursor:pointer;font:600 .9rem/1 var(--font-display);white-space:nowrap}
+.chip[aria-pressed="true"]{background:var(--accent-btn);border-color:var(--trace);color:var(--accent-fg);box-shadow:0 0 14px -4px var(--glow)}
+.chip small{font:500 .74rem var(--font-mono);opacity:.75;margin-left:4px}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px;align-items:end}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label{font:500 .7rem/1 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.field input[type=search],.field select,.field input[type=text],.field textarea{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:10px 12px;min-width:0;width:100%}
+.field input[type=range]{accent-color:var(--accent);width:100%}
+.toolbar .field{flex:1 1 150px}
+.toolbar .field.grow{flex:2 1 220px}
+.count{color:var(--muted);margin-bottom:12px;font-size:.95rem}
+.empty{border:1px dashed var(--line);border-radius:4px;padding:32px;text-align:center;color:var(--muted)}
+
+/* pre-built */
+.pre-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.pre{--neon:#b66dff;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--neon);border-radius:6px;min-width:0;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.04),0 0 22px -6px var(--neon),inset 0 0 22px -14px var(--neon);transition:box-shadow .25s}
+.pre:hover{border-color:var(--neon);box-shadow:0 0 0 1px var(--neon),0 0 36px -4px var(--neon),inset 0 0 28px -12px var(--neon)}
+.pre-art{position:relative;height:190px;display:grid;place-items:center;background:radial-gradient(65% 75% at 50% 55%,color-mix(in srgb,var(--neon) 30%,transparent),transparent 72%),linear-gradient(#0a0613,#0f0920);border-bottom:1px solid color-mix(in srgb,var(--neon) 45%,transparent)}
+.pre-art::after{content:"";position:absolute;left:12%;right:12%;bottom:12px;height:2px;background:var(--neon);box-shadow:0 0 14px 2px var(--neon);opacity:.7;border-radius:2px}
+.pre-art svg{height:158px;width:auto;color:var(--neon);filter:drop-shadow(0 0 7px var(--neon))}
+.pre-art img{width:100%;height:100%;object-fit:cover}
+.pre-art .led{animation:pulse 3.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+.pre-head h3{color:var(--board-fg);text-shadow:0 0 14px var(--neon)}
+.pre-head{background:linear-gradient(135deg,#1b0f3a,var(--board));color:var(--board-fg);padding:16px;border-radius:3px 3px 0 0}
+.pre-head h3{font-size:1.3rem;font-weight:700}
+.pre-head p{color:var(--board-muted);font-size:.92rem;margin-top:4px}
+.pre ul.parts{padding:6px 16px}
+.parts li{display:grid;grid-template-columns:122px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:.9rem}
+.parts li:last-child{border-bottom:0}
+.parts li span{font:500 .7rem/1.5 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.parts li b{font-weight:500;min-width:0}
+.pre-foot{margin-top:auto;padding:16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.was{color:var(--muted);text-decoration:line-through;font-size:.9rem;font-variant-numeric:tabular-nums}
+.pre-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* services */
+.svc{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.svc article{border-top:2px solid var(--accent);padding-top:14px}
+.svc h3{font-size:1.1rem;font-weight:600;margin-bottom:6px}
+.svc p{color:var(--muted)}
+
+/* configurator */
+.cfg{display:grid;gap:24px;align-items:start}
+@media (min-width:980px){.cfg{grid-template-columns:1fr 340px}.summary{position:sticky;top:calc(env(safe-area-inset-top,0px) + 140px)}}
+.note{background:var(--accent-soft);color:var(--fg);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:.92rem}
+.slots{display:flex;flex-direction:column;gap:10px}
+.slot{background:var(--surface);border:1px solid var(--line);border-radius:4px;min-width:0}
+.slot[data-state="error"]{border-color:var(--bad)}
+.slot[data-state="warn"]{border-color:var(--warn)}
+.slot-head{display:grid;grid-template-columns:auto 1fr auto;gap:4px 14px;align-items:center;padding:12px 14px}
+.slot-head .ico{width:26px;height:26px;color:var(--accent);grid-row:span 2}
+.slot-label{font:500 .7rem/1 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.slot-sel{min-width:0;font-weight:600;grid-column:2}
+.slot-sel small{font-weight:400;color:var(--muted);margin-left:6px}
+.slot-btns{grid-column:3;grid-row:1 / span 2;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.msgs{padding:0 14px 12px;display:flex;flex-direction:column;gap:4px}
+.msgs li{font-size:.9rem}
+.msgs li.error{color:var(--bad)}
+.msgs li.warn{color:var(--warn)}
+.msgs li::before{font-weight:700;margin-right:6px}
+.msgs li.error::before{content:"No entra:"}
+.msgs li.warn::before{content:"Ojo:"}
+.picker{border-top:1px solid var(--line);padding:8px;display:flex;flex-direction:column;gap:6px;max-height:420px;overflow-y:auto}
+.opt{display:grid;grid-template-columns:1fr auto;gap:2px 12px;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:10px 12px;cursor:pointer;min-width:0;width:100%}
+.opt:hover:not([disabled]){border-color:var(--accent)}
+.opt[aria-current="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.opt[disabled]{opacity:.62;cursor:not-allowed}
+.opt b{font-weight:600;min-width:0}
+.opt .p{font:700 1rem/1.2 var(--font-display);font-variant-numeric:tabular-nums}
+.opt small{grid-column:1 / -1;color:var(--muted);font-family:var(--font-mono);font-size:.72rem}
+.opt em{grid-column:1 / -1;font-style:normal;font-size:.85rem;color:var(--bad)}
+.opt em.warn{color:var(--warn)}
+.summary{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.summary h2{font-size:1.2rem}
+.lines{display:flex;flex-direction:column;gap:6px;font-variant-numeric:tabular-nums}
+.lines div{display:flex;justify-content:space-between;gap:12px}
+.lines .tot{font:700 1.7rem/1.1 var(--font-display);padding-top:8px;border-top:1px solid var(--line)}
+.lines .disc{color:var(--ok)}
+.meter{height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ok);box-shadow:0 0 10px currentColor}
+.meter.warn i{background:var(--warn)}
+.meter.error i{background:var(--bad)}
+.power{font-size:.9rem;color:var(--muted)}
+.status{font-size:.92rem;padding:8px 10px;border-radius:4px}
+.status.ok{background:var(--ok-soft);color:var(--ok)}
+.status.warn{background:var(--warn-soft);color:var(--warn)}
+.status.error{background:var(--bad-soft);color:var(--bad)}
+.status.idle{background:var(--surface-2);color:var(--muted)}
+.stack{display:flex;flex-direction:column;gap:8px}
+.stack .btn{width:100%}
+
+/* trade-in */
+.two{display:grid;gap:28px}
+@media (min-width:900px){.two{grid-template-columns:1fr 1fr}}
+.form{display:flex;flex-direction:column;gap:14px}
+.steps{display:flex;flex-direction:column;gap:14px}
+.steps li{border-left:2px solid var(--accent);padding-left:14px}
+.steps b{font-family:var(--font-display);display:block}
+.steps span{color:var(--muted)}
+.out{margin-top:8px;border:1px solid var(--line);border-radius:4px;background:var(--surface);padding:14px;display:flex;flex-direction:column;gap:10px}
+.out textarea{width:100%;min-height:150px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:10px;resize:vertical}
+
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(3,12,8,.6);z-index:70}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);z-index:80;background:var(--bg);border-left:1px solid var(--line);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 16px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 16px) 16px;gap:14px}
+.drawer-head{display:flex;justify-content:space-between;align-items:center}
+.drawer-head h2{font-size:1.3rem}
+.cart-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;min-height:0}
+.line{display:grid;grid-template-columns:1fr auto;gap:6px 12px;border:1px solid var(--line);background:var(--surface);border-radius:4px;padding:12px}
+.line b{font-weight:600;min-width:0}
+.line small{grid-column:1 / -1;color:var(--muted);font-size:.8rem}
+.qty{display:inline-flex;align-items:center;gap:4px}
+.qty button{width:30px;height:30px;border:1px solid var(--line);background:var(--bg);border-radius:4px;cursor:pointer}
+.qty span{min-width:26px;text-align:center;font-variant-numeric:tabular-nums}
+.linkbtn{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;padding:4px}
+.cart-foot{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:14px}
+.cart-foot .tot{display:flex;justify-content:space-between;font:700 1.4rem/1 var(--font-display);font-variant-numeric:tabular-nums}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);transform:translate(-50%,20px);background:var(--board);color:var(--board-fg);border:1px solid var(--trace);border-radius:4px;padding:10px 16px;opacity:0;pointer-events:none;z-index:90;max-width:calc(100% - 32px)}
+.toast.on{opacity:1;transform:translate(-50%,0);transition:opacity .2s,transform .2s}
+
+/* footer */
+.foot{background:var(--board);color:var(--board-fg);margin-top:40px}
+.foot .wrap{display:grid;gap:24px;padding-block:36px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.foot h3{font:500 .74rem/1 var(--font-mono);letter-spacing:.16em;text-transform:uppercase;color:var(--trace);margin-bottom:10px}
+.foot p,.foot li{color:var(--board-muted);font-size:.95rem}
+.foot a{text-decoration:none}
+.foot a:hover{color:var(--board-fg)}
+
+/*extras*/.cust{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;min-width:0}
+.cust legend{padding:0 0 6px;color:var(--muted)}
+.field input[type=tel],.field input[type=email]{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:10px 12px;min-width:0;width:100%}
+.field input[aria-invalid="true"]{border-color:var(--bad)}
+.errs{margin:0;padding:0;list-style:none;color:var(--bad);font-size:.9rem;display:flex;flex-direction:column;gap:2px}
+.errs:empty{display:none}
+.btn[aria-disabled="true"]{opacity:.6}
+.cart-foot{max-height:70%;overflow-y:auto}
+
+.tools{grid-area:cart;display:flex;gap:8px}
+@media (max-width:560px){.cart-btn>span:not(.cart-count){display:none}.cur-btn{padding:9px 10px}.top-in{grid-template-columns:minmax(0,1fr) auto}}
+.cur-btn{display:inline-flex;align-items:center;border:1px solid var(--board-line);background:transparent;color:var(--board-fg);padding:9px 12px;border-radius:4px;cursor:pointer;font:600 .82rem/1 var(--font-mono);white-space:nowrap}
+.cur-btn:hover{border-color:var(--trace)}
+[aria-pressed="true"].btn-ghost{border-color:var(--trace);color:var(--accent)}
+.cmpbar{position:fixed;left:0;right:0;bottom:0;z-index:55;background:var(--board);border-top:1px solid var(--trace);display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding-block:12px calc(env(safe-area-inset-bottom,0px) + 12px);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));box-shadow:0 -8px 30px -10px var(--glow)}
+.scrim.m{z-index:84}
+.modal{position:fixed;z-index:85;left:50%;top:50%;transform:translate(-50%,-50%);width:min(900px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;background:var(--bg);border:1px solid var(--trace);border-radius:6px;box-shadow:0 0 44px -8px var(--glow);padding:18px;display:flex;flex-direction:column;gap:14px}
+.modal-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.modal-head h2{font-size:1.35rem}
+.modal-body{display:flex;flex-direction:column;gap:12px;min-width:0}
+.modal-body .note{margin:0}
+.tablewrap{overflow-x:auto}
+.cmp{border-collapse:collapse;width:100%;min-width:560px;font-size:.92rem}
+.cmp th,.cmp td{border-bottom:1px solid var(--line);padding:10px;text-align:left;vertical-align:top}
+.cmp thead th{font:700 1.05rem var(--font-display);color:var(--board-fg);border-bottom:2px solid var(--neon);text-shadow:0 0 12px var(--neon)}
+.cmp tbody th{font:500 .7rem var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.coupon-code{display:flex;flex-wrap:wrap;align-items:center;gap:12px;border:1px dashed var(--trace);border-radius:4px;padding:14px}
+.coupon-code b{font:700 1.6rem/1 var(--font-mono);letter-spacing:.14em;color:var(--accent)}
+.coupon .row{display:flex;gap:8px}
+.coupon input{flex:1;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:9px 12px;text-transform:uppercase}
+.coupon small.err{color:var(--bad)}
+.coupon.on{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--ok-soft);color:var(--ok);padding:8px 12px;border-radius:4px;font-size:.9rem}
+.cart-foot .sub{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;color:var(--muted)}
+.cart-foot .sub.disc{color:var(--ok)}
+.rev{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.stars{color:var(--accent);letter-spacing:.12em}
+.foot .linkbtn{color:var(--board-muted);text-decoration:none;padding:3px 0;text-align:left}
+.foot .linkbtn:hover{color:var(--board-fg)}
+.foot .cols{display:grid;gap:24px;padding-block:36px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+@media (prefers-reduced-motion:reduce){.pre-art .led{animation:none}html{scroll-behavior:auto}.toast.on{transition:none}}
+</style>
+<style>/* base para abrir el archivo suelto */
+[hidden]{display:none!important}
+html{color-scheme:dark}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0}
+img{max-width:100%}</style>
+</head>
+<body>
+
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></symbol>
+<symbol id="i-mb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="1"/><rect x="6.5" y="6.5" width="6" height="6"/><path d="M16 7h2M16 11h2M7 16h10"/></symbol>
+<symbol id="i-ram" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="9" rx="1"/><path d="M6 10v3M10 10v3M14 10v3M18 10v3M5 16v2m4-2v2m4-2v2m4-2v2"/></symbol>
+<symbol id="i-gpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="19" height="11" rx="1"/><circle cx="8" cy="11.5" r="3"/><circle cx="15" cy="11.5" r="3"/><path d="M21 8.5h1.5v6H21M5 17v2.5"/></symbol>
+<symbol id="i-ssd" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 10h5M8 14h3"/><circle cx="17" cy="14.5" r=".8"/></symbol>
+<symbol id="i-psu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="9" cy="12" r="3.5"/><path d="M16 10h2M16 14h2"/></symbol>
+<symbol id="i-case" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="1.5"/><circle cx="12" cy="8" r="2"/><path d="M9 15h6M9 18h6"/></symbol>
+<symbol id="i-cooler" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.6"/><path d="M12 10.4C12 6.5 15 5 17 6M13.6 12c3.9 0 5.4 3 4.4 5M12 13.6c0 3.9-3 5.4-5 4.4M10.4 12c-3.9 0-5.4-3-4.4-5"/></symbol>
+<symbol id="i-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></symbol>
+<symbol id="i-periph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 11h.01M10 11h.01M14 11h.01M18 11h.01M7 14h10"/></symbol>
+<symbol id="i-cart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11h10.2L20 8H6.2"/><circle cx="9" cy="19" r="1.3"/><circle cx="17" cy="19" r="1.3"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/></symbol>
+</defs></svg>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="#inicio" aria-label="Soluciones FS, inicio">
+      <svg class="ico" aria-hidden="true"><use href="#i-cpu"/></svg>
+      <span><b>Soluciones FS</b><small>hardware gamer</small></span>
+    </a>
+    <nav class="nav" aria-label="Principal">
+      <a href="#catalogo" data-nav="catalogo">Catálogo</a>
+      <a href="#pcs-armadas" data-nav="pcs-armadas">PCs armadas</a>
+      <a href="#arma-tu-pc" data-nav="arma-tu-pc">Armá tu PC</a>
+      <a href="#parte-de-pago" data-nav="parte-de-pago">Parte de pago</a>
+    </nav>
+    <form class="search" id="hsearch" role="search">
+      <svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>
+      <input id="hq" type="search" placeholder="Buscar placas, procesadores…" aria-label="Buscar productos" autocomplete="off">
+    </form>
+    <div class="tools"><button class="cur-btn" id="curBtn" type="button" data-act="cur">Ver en $U</button>
+    <button class="cart-btn" id="cartBtn" type="button" data-act="cart-open" aria-label="Abrir carrito">
+      <svg class="ico" aria-hidden="true"><use href="#i-cart"/></svg>
+      <span>Carrito</span><span class="cart-count" id="cartCount" data-n="0">0</span>
+    </button></div>
+  </div>
+</header>
+<div class="proto"><div class="wrap">Prototipo de ejemplo: productos, precios y plazos son de ejemplo. Precios en dólares, IVA incluido, pagando en efectivo o transferencia. Con Mercado Pago se suma un recargo por comisión (<span id="feeTxt"></span>, valor de ejemplo). El botón de arriba cambia los precios a pesos (cotización de ejemplo: US$ 1 = $ <span id="rateTxt"></span>).</div></div>
+
+<main>
+<!-- INICIO -->
+<section id="v-inicio">
+  <div class="hero">
+    <svg class="traces" aria-hidden="true" preserveAspectRatio="xMidYMid slice"><defs><pattern id="pcb" width="140" height="140" patternUnits="userSpaceOnUse"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M0 30h50l20 20h70"/><path d="M0 90h30l25 25h85"/><path d="M90 0v38l16 16v86"/><path d="M30 140v-20l20-20"/></g><g fill="currentColor"><circle cx="50" cy="30" r="4"/><circle cx="30" cy="90" r="4"/><circle cx="106" cy="54" r="4"/><circle cx="50" cy="100" r="4"/></g></pattern></defs><rect width="100%" height="100%" fill="url(#pcb)"/></svg>
+    <div class="wrap hero-in">
+      <div>
+        <span class="eyebrow">Hardware gamer · Uruguay</span>
+        <h1>Armá la PC que querías, probada antes de llegar.</h1>
+        <p class="lead">PCs armadas, componentes nuevos y usados con garantía, y un configurador que te avisa si una pieza no entra o si la fuente queda corta.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="#arma-tu-pc">Armá tu PC</a>
+          <a class="btn btn-board" href="#pcs-armadas">Ver PCs armadas</a>
+        </div>
+      </div>
+      <aside class="check" aria-label="Ejemplo de chequeo de compatibilidad">
+        <h2>Chequeo de compatibilidad</h2>
+        <ul>
+          <li><span class="dot"></span><b>Ryzen 7 7800X3D + placa B650M</b><small>Mismo socket AM5, memoria DDR5.</small></li>
+          <li><span class="dot"></span><b>RTX 4070 SUPER en gabinete 4000D</b><small>304 mm de placa, entran hasta 360 mm.</small></li>
+          <li><span class="dot bad"></span><b>Refrigeración líquida 360 mm en NX292</b><small>Ese gabinete no admite radiador.</small></li>
+          <li><span class="dot warn"></span><b>Fuente de 450 W para 415 W estimados</b><small>Alcanza, pero se recomiendan 600 W.</small></li>
+        </ul>
+      </aside>
+    </div>
+  </div>
+
+  <div class="wrap section">
+    <div class="sec-head"><div><h2>Comprá por categoría</h2><p>Todo el hardware que va adentro de una PC, y lo que va al lado.</p></div><a class="btn btn-ghost btn-sm" href="#catalogo">Ver todo el catálogo</a></div>
+    <div class="cat-grid" id="catGrid"></div>
+  </div>
+
+  <div class="wrap section">
+    <div class="sec-head"><div><h2>Lo más pedido</h2><p>Precios en dólares, IVA incluido.</p></div><a class="btn btn-ghost btn-sm" href="#catalogo">Ir al catálogo</a></div>
+    <div class="grid" id="hotGrid"></div>
+  </div>
+
+  <div class="wrap section">
+    <div class="sec-head"><div><h2>PCs listas para enchufar</h2><p>Armadas, probadas y con 4 % de descuento sobre la suma de sus piezas. Elegí por presupuesto:</p></div><a class="btn btn-ghost btn-sm" href="#pcs-armadas">Ver todas</a></div>
+    <div class="chips" id="homeBudget" role="group" aria-label="Elegir por presupuesto"></div>
+    <div class="pre-grid" id="homePre"></div>
+  </div>
+
+  <div class="wrap section">
+    <div class="sec-head"><div><h2>Hardware sin vueltas</h2></div></div>
+    <div class="svc">
+      <article><h3>Armado y testeo</h3><p>Cada equipo se monta, se prueba bajo carga y sale listo para jugar, en 24 a 48 horas hábiles.</p></article>
+      <article><h3>Gráficas nuevas y usadas</h3><p>Las usadas se revisan una por una y llevan garantía de 90 días. Las nuevas, 12 meses.</p></article>
+      <article><h3>Limpieza y upgrades</h3><p>Desarmado completo, pasta térmica nueva y mejoras puntuales para ganar fotogramas.</p></article>
+      <article><h3>Tu equipo viejo suma</h3><p>Tasamos tu PC o tus piezas en parte de pago y abonás solo la diferencia.</p></article>
+    </div>
+  </div>
+  <div class="wrap section" id="opiniones">
+    <div class="sec-head"><div><h2>Opiniones de clientes</h2><p>Lo que cuentan quienes ya compraron.</p></div><a class="btn btn-ghost btn-sm" id="revWa" href="#" target="_blank" rel="noopener">Dejar mi opinión</a></div>
+    <div class="grid" id="revGrid"></div>
+  </div>
+</section>
+
+<!-- CATÁLOGO -->
+<section id="v-catalogo" hidden>
+  <div class="wrap section">
+    <div class="sec-head"><div><h2>Catálogo</h2><p>Filtrá por categoría, marca, condición y precio.</p></div></div>
+    <div class="chips" id="chips" role="group" aria-label="Categorías"></div>
+    <div class="toolbar">
+      <div class="field grow"><label for="cq">Buscar</label><input id="cq" type="search" placeholder="Modelo, marca o característica" autocomplete="off"></div>
+      <div class="field"><label for="cbrand">Marca</label><select id="cbrand"></select></div>
+      <div class="field"><label for="ccond">Condición</label><select id="ccond"><option value="">Nuevo y usado</option><option value="nuevo">Nuevo</option><option value="usado">Usado con garantía</option></select></div>
+      <div class="field"><label for="cmax" id="cmaxl">Precio máximo</label><input id="cmax" type="range" min="0" max="100" step="5"></div>
+      <div class="field"><label for="csort">Ordenar</label><select id="csort"><option value="rel">Destacados primero</option><option value="asc">Precio: menor a mayor</option><option value="desc">Precio: mayor a menor</option><option value="name">Nombre</option></select></div>
+    </div>
+    <p class="count" id="ccount" aria-live="polite"></p>
+    <div class="grid" id="cgrid"></div>
+  </div>
+</section>
+
+<!-- PCS ARMADAS -->
+<section id="v-pcs-armadas" hidden>
+  <div class="wrap section">
+    <div class="sec-head"><div><h2>PCs armadas</h2><p>Equipos ya validados por el configurador de compatibilidad. Elegí por presupuesto, compará hasta 3 y llevalos tal cual o personalizalos.</p></div></div>
+    <div class="chips" id="budgetBar" role="group" aria-label="Presupuesto"></div>
+    <p class="count" id="preCount" aria-live="polite"></p>
+    <div class="pre-grid" id="preGrid"></div>
+  </div>
+</section>
+
+<!-- CONFIGURADOR -->
+<section id="v-arma-tu-pc" hidden>
+  <div class="wrap section">
+    <div class="sec-head"><div><h2>Armá tu PC</h2><p>Elegí una pieza por ranura. Las que no entran con lo que ya elegiste aparecen bloqueadas y te decimos por qué.</p></div></div>
+    <div class="cfg">
+      <div>
+        <p class="note" id="cfgNote"></p>
+        <ul class="slots" id="slots"></ul>
+      </div>
+      <aside class="summary" aria-label="Resumen de tu PC" id="summary"></aside>
+    </div>
+  </div>
+</section>
+
+<!-- PARTE DE PAGO -->
+<section id="v-parte-de-pago" hidden>
+  <div class="wrap section">
+    <div class="sec-head"><div><h2>Tu PC vieja suma</h2><p>Contanos qué tenés y qué querés comprar. Te respondemos con una tasación y pagás solo la diferencia.</p></div></div>
+    <div class="two">
+      <form class="form" id="ppForm">
+        <div class="field"><label for="pp-tipo">Qué querés entregar</label><select id="pp-tipo"><option>PC completa</option><option>Placa de video</option><option>Procesador, placa madre y memoria</option><option>Notebook</option><option>Otro</option></select></div>
+        <div class="field"><label for="pp-modelo">Modelo y componentes</label><textarea id="pp-modelo" rows="4" placeholder="Ej: Ryzen 5 3600, GTX 1660 Super, 16 GB RAM, fuente de 550 W" required></textarea></div>
+        <div class="field"><label for="pp-edad">Antigüedad</label><select id="pp-edad"><option>Menos de 2 años</option><option>2 a 4 años</option><option>Más de 4 años</option></select></div>
+        <div class="field"><label for="pp-estado">Estado</label><select id="pp-estado"><option>Funciona perfecto</option><option>Funciona con detalles</option><option>No enciende</option></select></div>
+        <div class="field"><label for="pp-quiero">Qué querés comprar</label><input id="pp-quiero" type="text" placeholder="Ej: una PC para jugar en 1440p"></div>
+        <button class="btn btn-primary" type="submit">Preparar mi consulta</button>
+        <div class="out" id="ppOut" hidden>
+          <label class="mono" for="ppText">Mensaje listo para enviar</label>
+          <textarea id="ppText" readonly></textarea>
+          <div class="pre-actions"><button class="btn btn-ghost btn-sm" type="button" data-act="copy">Copiar mensaje</button><a class="btn btn-primary btn-sm" id="ppWa" href="#" target="_blank" rel="noopener">Abrir en WhatsApp</a></div>
+        </div>
+      </form>
+      <ol class="steps">
+        <li><b>Nos contás qué tenés</b><span>Modelo, estado y fotos si querés. Cuanto más detalle, mejor la tasación.</span></li>
+        <li><b>Revisamos y cotizamos</b><span>Miramos el valor del mercado usado y te pasamos un precio por tu equipo.</span></li>
+        <li><b>Pagás la diferencia</b><span>Se descuenta de tu compra, también si pagás en cuotas.</span></li>
+      </ol>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap cols">
+    <div><h3>Soluciones FS</h3><p>Prototipo de tienda de hardware gamer. Todo el contenido es de ejemplo.</p></div>
+    <div><h3>Tienda y horarios</h3><p>Calle Ejemplo 1234, Montevideo<br>09:00 a 18:00 hrs, coordinando cita<br>WhatsApp 097 911 895</p></div>
+    <div><h3>Redes</h3><ul><li>Instagram</li><li>Facebook</li><li>TikTok</li></ul></div>
+    <div><h3>Secciones</h3><ul><li><a href="#catalogo">Catálogo</a></li><li><a href="#pcs-armadas">PCs armadas</a></li><li><a href="#arma-tu-pc">Armá tu PC</a></li><li><a href="#parte-de-pago">Parte de pago</a></li></ul></div>
+    <div><h3>Ayuda y legales</h3><ul>
+      <li><button class="linkbtn" type="button" data-act="legal" data-k="garantia">Garantía</button></li>
+      <li><button class="linkbtn" type="button" data-act="legal" data-k="cambios">Cambios y devoluciones</button></li>
+      <li><button class="linkbtn" type="button" data-act="legal" data-k="arrepentimiento">Botón de arrepentimiento</button></li>
+      <li><button class="linkbtn" type="button" data-act="legal" data-k="privacidad">Privacidad</button></li>
+      <li><button class="linkbtn" type="button" data-act="legal" data-k="terminos">Términos y condiciones</button></li></ul></div>
+  </div>
+</footer>
+
+<div class="cmpbar" id="cmpBar" hidden><span id="cmpTxt"></span><button class="btn btn-primary btn-sm" id="cmpGo" type="button" data-act="cmp-open">Comparar</button><button class="linkbtn" type="button" data-act="cmp-clear" style="color:var(--board-muted)">Limpiar</button></div>
+<div class="scrim m" id="mscrim" hidden data-act="modal-close"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle" hidden><div class="modal-head"><h2 id="mTitle"></h2><button class="btn btn-ghost btn-sm" type="button" data-act="modal-close">Cerrar</button></div><div class="modal-body" id="mBody"></div></div>
+
+<div class="scrim" id="scrim" hidden data-act="cart-close"></div>
+<aside class="drawer" id="drawer" hidden aria-label="Carrito de compras">
+  <div class="drawer-head"><h2>Tu carrito</h2><button class="btn btn-ghost btn-sm" type="button" data-act="cart-close">Cerrar</button></div>
+  <div class="cart-list" id="cartList"></div>
+  <div class="cart-foot" id="cartFoot"></div>
+</aside>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const fmt=new Intl.NumberFormat('es-UY',{style:'currency',currency:'USD',maximumFractionDigits:0});
+const fmtUYU=new Intl.NumberFormat('es-UY',{style:'currency',currency:'UYU',maximumFractionDigits:0});
+let cur='USD'; try{cur=localStorage.getItem('chasque-cur')==='UYU'?'UYU':'USD'}catch(e){}
+const usd=n=>cur==='UYU'?fmtUYU.format(n*RATE):fmt.format(n);
+const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const WA='59897911895'; // WhatsApp de Soluciones FS (097 911 895)
+const MP_FEE=0.08; // recargo de Mercado Pago sobre el precio base (8 % es un ejemplo: poné el tuyo)
+const mp=n=>Math.round(n*(1+MP_FEE));
+const RATE=40; // pesos por dólar: valor de ejemplo, poné la cotización que uses
+const COUPON={code:'GAMER5',pct:0.05}; // cupón de ejemplo
+// Opiniones reales de clientes: {name:'Nombre',stars:5,text:'Comentario'}. Se dejan vacías a propósito.
+const REVIEWS=[];
+
+//<logic>
+const CATS=[['cpu','Procesadores'],['mb','Placas madre'],['ram','Memorias RAM'],['gpu','Placas de video'],['ssd','Almacenamiento'],['psu','Fuentes'],['case','Gabinetes'],['cooler','Refrigeración'],['monitor','Monitores'],['periph','Periféricos']];
+const CATNAME=Object.fromEntries(CATS);
+const SLOTS=[['cpu','Procesador'],['mb','Placa madre'],['ram','Memoria RAM'],['gpu','Placa de video'],['ssd','Almacenamiento'],['psu','Fuente'],['case','Gabinete'],['cooler','Refrigeración']];
+const P=[];
+const add=(cat,id,brand,name,price,o={})=>P.push({cat,id,brand,name,price,...o});
+const SK=['AM4','AM5','LGA1700'];
+// procesadores
+add('cpu','r5-5600','AMD','Ryzen 5 5600',120,{socket:'AM4',cores:6,tdp:65});
+add('cpu','r7-5700x3d','AMD','Ryzen 7 5700X3D',230,{socket:'AM4',cores:8,tdp:105});
+add('cpu','r5-7600','AMD','Ryzen 5 7600',195,{socket:'AM5',cores:6,tdp:65});
+add('cpu','r7-7800x3d','AMD','Ryzen 7 7800X3D',390,{socket:'AM5',cores:8,tdp:120,hot:1});
+add('cpu','r7-9700x','AMD','Ryzen 7 9700X',330,{socket:'AM5',cores:8,tdp:65});
+add('cpu','i5-12400f','Intel','Core i5-12400F',135,{socket:'LGA1700',cores:6,tdp:65,hot:1});
+add('cpu','i5-14600kf','Intel','Core i5-14600KF',245,{socket:'LGA1700',cores:14,tdp:125});
+add('cpu','i7-14700k','Intel','Core i7-14700K',370,{socket:'LGA1700',cores:20,tdp:125});
+// placas madre
+add('mb','b450m-pro4','ASRock','B450M Pro4',70,{socket:'AM4',ram:'DDR4',form:'mATX'});
+add('mb','b550-gp','MSI','B550 Gaming Plus',115,{socket:'AM4',ram:'DDR4',form:'ATX'});
+add('mb','b650m-gm','Gigabyte','B650M Gaming',135,{socket:'AM5',ram:'DDR5',form:'mATX'});
+add('mb','b650-tuf','ASUS','TUF Gaming B650-Plus WiFi',210,{socket:'AM5',ram:'DDR5',form:'ATX'});
+add('mb','b760m-d4','MSI','PRO B760M-P DDR4',110,{socket:'LGA1700',ram:'DDR4',form:'mATX'});
+add('mb','b760m-d5','ASUS','Prime B760M-A',150,{socket:'LGA1700',ram:'DDR5',form:'mATX'});
+add('mb','z790-tom','MSI','MAG Z790 Tomahawk',260,{socket:'LGA1700',ram:'DDR5',form:'ATX'});
+// memorias
+add('ram','d4-16','Kingston','Fury Beast 16 GB (2×8) 3200',40,{type:'DDR4',gb:16});
+add('ram','d4-32','Corsair','Vengeance LPX 32 GB (2×16) 3600',75,{type:'DDR4',gb:32});
+add('ram','d5-16','Kingston','Fury Beast 16 GB (2×8) 5600',55,{type:'DDR5',gb:16});
+add('ram','d5-32','Corsair','Vengeance 32 GB (2×16) 6000',105,{type:'DDR5',gb:32,hot:1});
+add('ram','d5-64','G.Skill','Trident Z5 64 GB (2×32) 6000',215,{type:'DDR5',gb:64});
+// placas de video
+add('gpu','rx6600','AMD','Radeon RX 6600 8 GB',200,{vram:8,tdp:132,len:238});
+add('gpu','rtx3060u','NVIDIA','GeForce RTX 3060 12 GB',190,{vram:12,tdp:170,len:242,cond:'usado',warranty:'90 días'});
+add('gpu','rtx4060','NVIDIA','GeForce RTX 4060 8 GB',300,{vram:8,tdp:115,len:240,hot:1});
+add('gpu','rtx3070u','NVIDIA','GeForce RTX 3070 8 GB',260,{vram:8,tdp:220,len:242,cond:'usado',warranty:'90 días'});
+add('gpu','rx7700xt','AMD','Radeon RX 7700 XT 12 GB',420,{vram:12,tdp:245,len:276});
+add('gpu','rtx4070s','NVIDIA','GeForce RTX 4070 SUPER 12 GB',640,{vram:12,tdp:220,len:304});
+add('gpu','rx7900xt','AMD','Radeon RX 7900 XT 20 GB',760,{vram:20,tdp:300,len:324,stock:0});
+add('gpu','rtx4080s','NVIDIA','GeForce RTX 4080 SUPER 16 GB',1050,{vram:16,tdp:320,len:336});
+// almacenamiento
+add('ssd','nv2-500','Kingston','NV2 500 GB NVMe',40,{gb:500,kind:'NVMe'});
+add('ssd','sn580-1t','WD','Blue SN580 1 TB NVMe',65,{gb:1000,kind:'NVMe',hot:1});
+add('ssd','p3p-2t','Crucial','P3 Plus 2 TB NVMe',120,{gb:2000,kind:'NVMe'});
+add('ssd','a400-480','Kingston','A400 480 GB SATA',35,{gb:480,kind:'SATA'});
+// fuentes
+add('psu','mwe550','Cooler Master','MWE 550 Bronze V2',55,{w:550,cert:'80+ Bronze'});
+add('psu','cx650','Corsair','CX650',70,{w:650,cert:'80+ Bronze'});
+add('psu','p750gm','Gigabyte','P750GM',105,{w:750,cert:'80+ Gold'});
+add('psu','mag850','MSI','MAG A850GL',135,{w:850,cert:'80+ Gold'});
+add('psu','rm1000x','Corsair','RM1000x',195,{w:1000,cert:'80+ Gold'});
+// gabinetes
+add('case','nx292','Antec','NX292',50,{forms:['mATX'],maxGpu:300,maxCooler:160,rads:[]});
+add('case','mx330','Cougar','MX330-G',60,{forms:['ATX','mATX'],maxGpu:350,maxCooler:166,rads:[240]});
+add('case','h5flow','NZXT','H5 Flow',95,{forms:['ATX','mATX'],maxGpu:365,maxCooler:165,rads:[240,280]});
+add('case','4000d','Corsair','4000D Airflow',105,{forms:['ATX','mATX'],maxGpu:360,maxCooler:170,rads:[240,280,360],hot:1});
+add('case','lancool216','Lian Li','Lancool 216',110,{forms:['ATX','mATX'],maxGpu:392,maxCooler:180,rads:[240,280,360]});
+// refrigeración
+add('cooler','ak400','DeepCool','AK400',28,{kind:'air',h:155,sockets:SK,hot:1});
+add('cooler','pa120','Thermalright','Peerless Assassin 120 SE',35,{kind:'air',h:155,sockets:SK});
+add('cooler','nhd15','Noctua','NH-D15',120,{kind:'air',h:165,sockets:SK,stock:0});
+add('cooler','lf3-240','Arctic','Liquid Freezer III 240',85,{kind:'aio',rad:240,sockets:SK});
+add('cooler','h150i','Corsair','iCUE H150i Elite 360',150,{kind:'aio',rad:360,sockets:SK});
+// monitores
+add('monitor','aoc-24g2','AOC','24G2SP 24″ IPS 165 Hz',165,{inch:24,res:'1080p',hz:165});
+add('monitor','lg-27gp850','LG','UltraGear 27GP850 27″',320,{inch:27,res:'1440p',hz:165,hot:1});
+add('monitor','sam-g5','Samsung','Odyssey G5 27″ curvo',290,{inch:27,res:'1440p',hz:165});
+add('monitor','msi-274','MSI','MAG 274QRF 27″',330,{inch:27,res:'1440p',hz:180});
+// periféricos
+add('periph','kumara','Redragon','Kumara K552 TKL',40,{kind:'Teclado mecánico'});
+add('periph','g203','Logitech','G203 Lightsync',25,{kind:'Mouse'});
+add('periph','stinger','HyperX','Cloud Stinger',45,{kind:'Auriculares'});
+
+const BY=Object.fromEntries(P.map(p=>[p.id,p]));
+const stockOf=p=>p.stock===undefined?10:p.stock;
+const sz=gb=>gb>=1000?(gb/1000)+' TB':gb+' GB';
+function specs(p){
+  switch(p.cat){
+    case 'cpu':return [p.socket,p.cores+' núcleos',p.tdp+' W'];
+    case 'mb':return [p.socket,p.ram,p.form];
+    case 'ram':return [p.type,p.gb+' GB'];
+    case 'gpu':return [p.vram+' GB',p.tdp+' W',p.len+' mm'];
+    case 'ssd':return [sz(p.gb),p.kind];
+    case 'psu':return [p.w+' W',p.cert];
+    case 'case':return [p.forms.join('/'),'GPU hasta '+p.maxGpu+' mm'];
+    case 'cooler':return [p.kind==='air'?'Aire '+p.h+' mm':'Líquida '+p.rad+' mm'];
+    case 'monitor':return [p.inch+'″',p.res,p.hz+' Hz'];
+    default:return [p.kind];
+  }
+}
+function analyze(sel){
+  const g=k=>sel[k]?BY[sel[k]]:null;
+  const c=g('cpu'),m=g('mb'),r=g('ram'),v=g('gpu'),f=g('psu'),k=g('case'),o=g('cooler');
+  const issues=[]; const flag=(level,slots,msg)=>issues.push({level,slots,msg});
+  if(c&&m&&c.socket!==m.socket) flag('error',['cpu','mb'],`El procesador usa socket ${c.socket} y la placa madre es ${m.socket}.`);
+  if(m&&r&&m.ram!==r.type) flag('error',['mb','ram'],`La placa madre usa ${m.ram} y la memoria es ${r.type}.`);
+  if(m&&k&&!k.forms.includes(m.form)) flag('error',['mb','case'],`La placa madre es ${m.form} y el gabinete solo admite ${k.forms.join('/')}.`);
+  if(v&&k&&v.len>k.maxGpu) flag('error',['gpu','case'],`La placa de video mide ${v.len} mm y el gabinete admite hasta ${k.maxGpu} mm.`);
+  if(o&&c&&!o.sockets.includes(c.socket)) flag('error',['cooler','cpu'],`Este cooler no tiene soporte para el socket ${c.socket}.`);
+  if(o&&k){
+    if(o.kind==='air'&&o.h>k.maxCooler) flag('error',['cooler','case'],`El cooler mide ${o.h} mm de alto y el gabinete admite hasta ${k.maxCooler} mm.`);
+    if(o.kind==='aio'&&!k.rads.includes(o.rad)) flag('error',['cooler','case'],k.rads.length?`El gabinete admite radiadores de ${k.rads.join(', ')} mm y este es de ${o.rad} mm.`:`El gabinete no admite radiador de refrigeración líquida.`);
+  }
+  const load=(c?c.tdp:0)+(v?v.tdp:0)+(c||v?75:0);
+  const rec=load?Math.ceil(load*1.4/50)*50:0;
+  if(f&&load){
+    const sl=['psu',...(c?['cpu']:[]),...(v?['gpu']:[])];
+    if(f.w<load) flag('error',sl,`La fuente de ${f.w} W no alcanza para un consumo estimado de ${load} W.`);
+    else if(f.w<rec) flag('warn',sl,`La fuente de ${f.w} W queda justa: se recomiendan al menos ${rec} W.`);
+  }
+  return {issues,load,rec};
+}
+const PRE=[
+ {id:'inicial',neon:'#22d3ee',img:'',name:'FS Inicial',tag:'Para jugar en 1080p sin gastar de más.',parts:{cpu:'r5-5600',mb:'b450m-pro4',ram:'d4-16',gpu:'rx6600',ssd:'nv2-500',psu:'mwe550',case:'nx292',cooler:'ak400'}},
+ {id:'medio',neon:'#a855f7',img:'',name:'FS Medio',tag:'1080p alto y juegos competitivos.',parts:{cpu:'i5-12400f',mb:'b760m-d4',ram:'d4-32',gpu:'rtx4060',ssd:'sn580-1t',psu:'cx650',case:'mx330',cooler:'pa120'}},
+ {id:'alto',neon:'#f0abfc',img:'',name:'FS Alto',tag:'1440p fluido con procesador de juego.',parts:{cpu:'r7-7800x3d',mb:'b650m-gm',ram:'d5-32',gpu:'rtx4070s',ssd:'sn580-1t',psu:'mag850',case:'4000d',cooler:'lf3-240'}},
+ {id:'estudio',neon:'#4ade80',img:'',name:'FS Estudio',tag:'4K y edición de video sin cuellos de botella.',parts:{cpu:'i7-14700k',mb:'z790-tom',ram:'d5-64',gpu:'rtx4080s',ssd:'p3p-2t',psu:'rm1000x',case:'lancool216',cooler:'h150i'}},
+ {id:'ahorro',neon:'#fb923c',img:'',name:'FS Ahorro',tag:'Placa de video usada con garantía, para gastar menos.',parts:{cpu:'r5-5600',mb:'b450m-pro4',ram:'d4-16',gpu:'rtx3060u',ssd:'a400-480',psu:'mwe550',case:'nx292',cooler:'ak400'}},
+ {id:'competitivo',neon:'#60a5fa',img:'',name:'FS Competitivo',tag:'1440p con muchos cuadros por segundo.',parts:{cpu:'r7-5700x3d',mb:'b550-gp',ram:'d4-32',gpu:'rx7700xt',ssd:'sn580-1t',psu:'p750gm',case:'h5flow',cooler:'pa120'}},
+ {id:'streamer',neon:'#facc15',img:'',name:'FS Streamer',tag:'Jugar y transmitir al mismo tiempo.',parts:{cpu:'i5-14600kf',mb:'b760m-d5',ram:'d5-32',gpu:'rtx4070s',ssd:'sn580-1t',psu:'cx650',case:'mx330',cooler:'lf3-240'}},
+ {id:'extremo',neon:'#f43f5e',img:'',name:'FS Extremo',tag:'Lo máximo en juegos y trabajo pesado.',parts:{cpu:'r7-9700x',mb:'b650-tuf',ram:'d5-64',gpu:'rtx4080s',ssd:'p3p-2t',psu:'rm1000x',case:'4000d',cooler:'h150i'}}
+];
+const DISC=0.04;
+const preSum=pr=>Object.values(pr.parts).reduce((a,id)=>a+BY[id].price,0);
+const prePrice=pr=>preSum(pr)-Math.round(preSum(pr)*DISC);
+//</logic>
+
+/* ---------- carrito ---------- */
+const KEY='chasque-cart';
+let cart=(()=>{try{const v=JSON.parse(localStorage.getItem(KEY));return Array.isArray(v)?v.filter(i=>i&&i.id&&i.name&&i.price>=0&&i.qty>0):[]}catch(e){return[]}})();
+const saveCart=()=>{try{localStorage.setItem(KEY,JSON.stringify(cart))}catch(e){}};
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2200)}
+function addItem(item,qty=1){
+  const f=cart.find(i=>i.id===item.id);
+  if(f) f.qty+=qty; else cart.push({...item,qty});
+  saveCart(); renderCart();
+}
+const addProduct=id=>{const p=BY[id];addItem({id:p.id,name:p.brand+' '+p.name,price:p.price});toast('Agregado: '+p.brand+' '+p.name)};
+let pay='efectivo', coupon=false, couponMsg='', cmp=[], pb=-1;
+const unit=v=>pay==='mp'?mp(v):v;
+const cartSub=()=>cart.reduce((a,i)=>a+unit(i.price)*i.qty,0);
+const cartDisc=()=>coupon?Math.round(cartSub()*COUPON.pct):0;
+const SHIP_UYU=350; // costo de envío de ejemplo, en pesos uruguayos
+const shipUSD=()=>SHIP_UYU/RATE;
+let cust={name:'',phone:'',email:'',addr:''}, mode='retira', tried=false;
+const cartShip=()=>mode==='envio'?shipUSD():0;
+const cartTotal=()=>cartSub()-cartDisc()+cartShip();
+const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function checkCust(){
+  const m=[];
+  if(!/\S+\s+\S+/.test(cust.name.trim())) m.push(['name','Escribí tu nombre y apellido.']);
+  const d=cust.phone.replace(/\D/g,''); if(d.length<8||d.length>12) m.push(['phone','Escribí un celular válido, por ejemplo 097 911 895.']);
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cust.email.trim())) m.push(['email','Escribí un correo electrónico válido.']);
+  if(mode==='envio'&&cust.addr.trim().length<5) m.push(['addr','Escribí la dirección de entrega.']);
+  return m;
+}
+function orderMsg(){
+  const payTxt=pay==='mp'?'Mercado Pago':'Efectivo o transferencia';
+  return `Hola! Quiero hacer este pedido:\n`+cart.map(i=>`• ${i.qty} × ${i.name} (${usd(unit(i.price))} c/u)${i.detail?'\n  '+i.detail:''}`).join('\n')
+   +`\nMedio de pago: ${payTxt}${coupon?'\nCupón: '+COUPON.code:''}`
+   +`\nEntrega: ${mode==='envio'?'envío a '+cust.addr.trim()+' (costo '+fmtUYU.format(SHIP_UYU)+')':'retiro con cita previa'}`
+   +`\nTotal: ${usd(cartTotal())}`
+   +`\n\nMis datos:\nNombre: ${cust.name.trim()}\nCelular: ${cust.phone.trim()}\nCorreo: ${cust.email.trim()}`;
+}
+function updateCheckout(){
+  const box=$('#ckAction'); if(!box) return;
+  const miss=checkCust();
+  box.innerHTML=miss.length?`<button class="btn btn-primary" type="button" data-act="checkout-invalid" aria-disabled="true">Finalizar por WhatsApp</button>`:`<a class="btn btn-primary" target="_blank" rel="noopener" href="${waLink(orderMsg())}">Finalizar por WhatsApp</a>`;
+  $$('[data-c]').forEach(i=>{if(tried&&miss.some(x=>x[0]===i.dataset.c))i.setAttribute('aria-invalid','true');else i.removeAttribute('aria-invalid')});
+  $('#ckErr').innerHTML=tried&&miss.length?miss.map(x=>`<li>${x[1]}</li>`).join(''):'';
+}
+const waLink=text=>`https://wa.me/${WA}?text=${encodeURIComponent(text)}`;
+function renderCart(){
+  const n=cart.reduce((a,i)=>a+i.qty,0);
+  const cc=$('#cartCount'); cc.textContent=n; cc.dataset.n=n;
+  $('#cartList').innerHTML=cart.length?cart.map(i=>`<div class="line"><b>${i.name}</b><span class="price" style="font-size:1.05rem">${usd(unit(i.price)*i.qty)}</span>${i.detail?`<small>${i.detail}</small>`:''}<div class="qty"><button type="button" data-act="qty-dec" data-id="${i.id}" aria-label="Restar uno">−</button><span>${i.qty}</span><button type="button" data-act="qty-inc" data-id="${i.id}" aria-label="Sumar uno">+</button></div><button class="linkbtn" type="button" data-act="remove" data-id="${i.id}">Quitar</button></div>`).join(''):`<div class="empty">Tu carrito está vacío. Sumá piezas desde el catálogo o armá tu PC.</div>`;
+  const cpn=coupon?`<div class="coupon on"><span>Cupón ${COUPON.code} aplicado (−${Math.round(COUPON.pct*100)} %)</span><button class="linkbtn" type="button" data-act="coupon-remove">Quitar</button></div>`:`<div class="coupon"><label class="mono" for="cpn">Cupón de descuento</label><div class="row"><input id="cpn" type="text" autocomplete="off" placeholder="Código"><button class="btn btn-ghost btn-sm" type="button" data-act="coupon-apply">Aplicar</button></div>${couponMsg?`<small class="err">${couponMsg}</small>`:''}</div>`;
+  const shipLbl=fmtUYU.format(SHIP_UYU);
+  const data=`<fieldset class="cust"><legend class="mono">Tus datos</legend>
+    <div class="field"><label for="c-name">Nombre y apellido</label><input id="c-name" data-c="name" type="text" autocomplete="name" value="${esc(cust.name)}"></div>
+    <div class="field"><label for="c-phone">Celular</label><input id="c-phone" data-c="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="09X XXX XXX" value="${esc(cust.phone)}"></div>
+    <div class="field"><label for="c-mail">Correo electrónico</label><input id="c-mail" data-c="email" type="email" autocomplete="email" value="${esc(cust.email)}"></div></fieldset>
+    <fieldset class="cust"><legend class="mono">Entrega</legend>
+    <div class="paysel" role="group" aria-label="Retiro o envío"><button class="chip" type="button" data-act="ship" data-m="retira" aria-pressed="${mode==='retira'}">Retiro</button><button class="chip" type="button" data-act="ship" data-m="envio" aria-pressed="${mode==='envio'}">Envío (+${shipLbl})</button></div>
+    ${mode==='envio'?`<div class="field"><label for="c-addr">Dirección de entrega</label><input id="c-addr" data-c="addr" type="text" autocomplete="street-address" placeholder="Calle, número, barrio y ciudad" value="${esc(cust.addr)}"></div><p class="power">El envío cuesta ${shipLbl}.</p>`:`<p class="power">Retiro con cita previa, de 09:00 a 18:00 hrs. Te confirmamos el día y la hora por WhatsApp.</p>`}</fieldset>`;
+  const lines=`${(cartDisc()||cartShip())?`<div class="sub"><span>Subtotal</span><span>${usd(cartSub())}</span></div>`:''}${cartDisc()?`<div class="sub disc"><span>Cupón</span><span>−${usd(cartDisc())}</span></div>`:''}${mode==='envio'?`<div class="sub"><span>Envío (${shipLbl})</span><span>${usd(shipUSD())}</span></div>`:''}`;
+  $('#cartFoot').innerHTML=cart.length?`${data}<div class="paysel" role="group" aria-label="Medio de pago"><button class="chip" type="button" data-act="pay" data-m="efectivo" aria-pressed="${pay==='efectivo'}">Efectivo o transferencia</button><button class="chip" type="button" data-act="pay" data-m="mp" aria-pressed="${pay==='mp'}">Mercado Pago</button></div>${cpn}${lines}<div class="tot"><span>Total</span><span>${usd(cartTotal())}</span></div><p class="power">${pay==='mp'?`Incluye el recargo de Mercado Pago (${Math.round(MP_FEE*100)} %) y permite pagar en cuotas. `:''}Precios con IVA incluido. Coordinamos pago y entrega por WhatsApp.</p><ul class="errs" id="ckErr" role="alert"></ul><div id="ckAction"></div><button class="linkbtn" type="button" data-act="clear-cart">Vaciar carrito</button>`:'';
+  updateCheckout();
+}
+function openCart(open){$('#drawer').hidden=!open;$('#scrim').hidden=!open;if(open)$('#drawer .btn').focus();else $('#cartBtn').focus()}
+
+/* ---------- tarjetas ---------- */
+const cardHTML=p=>`<article class="card"><div class="tile"><svg class="ico big" aria-hidden="true"><use href="#i-${p.cat}"/></svg><span class="tile-brand">${p.brand}</span>${p.cond==='usado'?'<span class="badge used">Usado</span>':''}</div><div class="card-body"><h3>${p.name}</h3><ul class="specs">${specs(p).map(s=>`<li>${s}</li>`).join('')}</ul>${p.cond==='usado'?`<p class="warranty">Revisada, garantía ${p.warranty}</p>`:''}<div class="buy"><div><span class="price">${usd(p.price)}</span><small>Efectivo o transferencia</small><small class="mp">${usd(mp(p.price))} con Mercado Pago</small></div>${stockOf(p)===0?'<span class="badge out">Sin stock</span>':`<button class="btn btn-primary btn-sm" type="button" data-act="add" data-id="${p.id}">Agregar</button>`}</div></div></article>`;
+// Para usar una foto real: poner la ruta o un data: URI en `img` de cada PC (arriba, en PRE).
+function pcArt(pr){
+  if(pr.img) return `<img src="${pr.img}" alt="Foto de la PC ${pr.name}" loading="lazy">`;
+  const fan=y=>`<g stroke="currentColor" fill="none" stroke-width="1.4"><circle cx="78" cy="${y}" r="11"/><circle cx="78" cy="${y}" r="3" fill="currentColor"/><path d="M78 ${y-11}v8M78 ${y+3}v8M67 ${y}h8M81 ${y}h8" opacity=".7"/></g>`;
+  return `<svg viewBox="40 0 120 150" role="img" aria-label="Ilustración de la PC ${pr.name}"><rect x="58" y="6" width="84" height="134" rx="7" fill="#0b0716" stroke="currentColor" stroke-width="2"/><rect x="65" y="13" width="70" height="120" rx="3" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".35"/>${fan(34)}${fan(62)}${fan(90)}<g class="led"><rect x="104" y="24" width="5" height="34" rx="1.5" fill="currentColor"/><rect x="113" y="24" width="5" height="34" rx="1.5" fill="currentColor" opacity=".7"/><rect x="122" y="24" width="5" height="34" rx="1.5" fill="currentColor" opacity=".45"/></g><rect x="92" y="100" width="40" height="14" rx="2" fill="#0b0716" stroke="currentColor" stroke-width="1.6"/><circle cx="103" cy="107" r="4.5" fill="none" stroke="currentColor"/><circle cx="121" cy="107" r="4.5" fill="none" stroke="currentColor"/><path d="M65 124h70" stroke="currentColor" stroke-width="2" class="led"/><path d="M70 140v4M130 140v4" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`;
+}
+function preHTML(pr){
+  const sum=preSum(pr);
+  return `<article class="pre" style="--neon:${pr.neon}"><div class="pre-art">${pcArt(pr)}</div><div class="pre-head"><h3>${pr.name}</h3><p>${pr.tag}</p></div><ul class="parts">${SLOTS.map(([k,l])=>`<li><span>${l}</span><b>${BY[pr.parts[k]].brand} ${BY[pr.parts[k]].name}</b></li>`).join('')}</ul><div class="pre-foot"><div><span class="was">${usd(sum)}</span><span class="price">${usd(prePrice(pr))}</span><small class="mp-line">Mercado Pago: <b>${usd(mp(prePrice(pr)))}</b></small><small class="power">Armada y testeada, lista en 24 a 48 h hábiles</small></div><div class="pre-actions"><button class="btn btn-primary btn-sm" type="button" data-act="pre-add" data-id="${pr.id}">Agregar al carrito</button><button class="btn btn-ghost btn-sm" type="button" data-act="pre-custom" data-id="${pr.id}">Personalizar</button><button class="btn btn-ghost btn-sm" type="button" data-act="cmp-toggle" data-id="${pr.id}" aria-pressed="${cmp.includes(pr.id)}">${cmp.includes(pr.id)?'Quitar de comparar':'Comparar'}</button></div></div></article>`;
+}
+
+/* ---------- inicio ---------- */
+function renderHome(){
+  $('#catGrid').innerHTML=CATS.map(([k,n])=>`<button class="cat" type="button" data-act="cat" data-cat="${k}"><svg class="ico" aria-hidden="true"><use href="#i-${k}"/></svg><b>${n}</b><small>${P.filter(p=>p.cat===k).length} productos</small></button>`).join('');
+  $('#hotGrid').innerHTML=P.filter(p=>p.hot).map(cardHTML).join('');
+  $('#homePre').innerHTML=PRE.slice(0,3).map(preHTML).join('');
+  renderPre(); renderReviews();
+}
+
+/* ---------- catálogo ---------- */
+const cs={cat:'all',q:'',brand:'',cond:'',max:0,sort:'rel'};
+const inCat=()=>P.filter(p=>cs.cat==='all'||p.cat===cs.cat);
+function syncCatalogUI(){
+  $('#chips').innerHTML=`<button class="chip" type="button" data-act="chip" data-cat="all" aria-pressed="${cs.cat==='all'}">Todo<small>${P.length}</small></button>`+CATS.map(([k,n])=>`<button class="chip" type="button" data-act="chip" data-cat="${k}" aria-pressed="${cs.cat===k}">${n}<small>${P.filter(p=>p.cat===k).length}</small></button>`).join('');
+  const base=inCat();
+  const brands=[...new Set(base.map(p=>p.brand))].sort((a,b)=>a.localeCompare(b));
+  $('#cbrand').innerHTML=`<option value="">Todas</option>`+brands.map(b=>`<option${b===cs.brand?' selected':''}>${b}</option>`).join('');
+  const top=Math.ceil(Math.max(...base.map(p=>p.price))/10)*10;
+  const r=$('#cmax'); r.max=top; r.step=top>300?10:5; r.value=cs.max||top;
+  $('#cq').value=cs.q; $('#ccond').value=cs.cond; $('#csort').value=cs.sort;
+  updMax();
+}
+function updMax(){const r=$('#cmax');$('#cmaxl').textContent=(+r.value>=+r.max)?'Precio máximo: sin límite':'Precio máximo: '+usd(+r.value)}
+function renderCatalog(){
+  const q=norm(cs.q.trim());
+  let l=P.filter(p=>(cs.cat==='all'||p.cat===cs.cat)&&(!cs.brand||p.brand===cs.brand)&&(!cs.cond||(p.cond||'nuevo')===cs.cond)&&(!cs.max||p.price<=cs.max)&&(!q||norm([p.brand,p.name,CATNAME[p.cat],...specs(p)].join(' ')).includes(q)));
+  if(cs.sort==='asc') l.sort((a,b)=>a.price-b.price);
+  else if(cs.sort==='desc') l.sort((a,b)=>b.price-a.price);
+  else if(cs.sort==='name') l.sort((a,b)=>(a.brand+a.name).localeCompare(b.brand+b.name));
+  else l.sort((a,b)=>(b.hot||0)-(a.hot||0));
+  $('#ccount').textContent=l.length===1?'1 producto':l.length+' productos';
+  $('#cgrid').innerHTML=l.length?l.map(cardHTML).join(''):`<div class="empty" style="grid-column:1/-1">No encontramos productos con esos filtros. Probá con otra marca o subí el precio máximo.</div>`;
+}
+function gotoCatalog(){ if(location.hash==='#catalogo'){syncCatalogUI();renderCatalog()} else location.hash='#catalogo' }
+
+/* ---------- configurador ---------- */
+let cfg={...PRE[1].parts}, openSlot=null, loadedName=PRE[1].name;
+const cfgSum=()=>SLOTS.reduce((a,[k])=>a+(cfg[k]?BY[cfg[k]].price:0),0);
+function renderConfig(){
+  const res=analyze(cfg);
+  $('#cfgNote').textContent=loadedName?`Partimos de ${loadedName} como ejemplo. Cambiá piezas o usá “Vaciar” para empezar de cero.`:'Elegí una pieza en cada ranura. Con las ocho ranuras completas y sin problemas, tenés 4 % de descuento.';
+  $('#slots').innerHTML=SLOTS.map(([k,label])=>{
+    const sel=cfg[k]?BY[cfg[k]]:null;
+    const mine=res.issues.filter(i=>i.slots.includes(k)&&(sel||false));
+    const st=mine.some(i=>i.level==='error')?'error':mine.length?'warn':'ok';
+    const opts=openSlot===k?`<div class="picker" role="list">`+P.filter(p=>p.cat===k).map(p=>{
+      const t=analyze({...cfg,[k]:p.id}).issues.filter(i=>i.slots.includes(k));
+      const bad=t.find(i=>i.level==='error'), wr=t.find(i=>i.level==='warn');
+      const out=stockOf(p)===0;
+      const dis=!!bad||out;
+      return `<button class="opt" type="button" role="listitem" data-act="cfg-pick" data-slot="${k}" data-id="${p.id}" aria-current="${cfg[k]===p.id}" ${dis?'disabled':''}><b>${p.brand} ${p.name}${p.cond==='usado'?' (usado)':''}</b><span class="p">${usd(p.price)}</span><small>${specs(p).join(' · ')}</small>${out?'<em>Sin stock</em>':bad?`<em>${bad.msg}</em>`:wr?`<em class="warn">${wr.msg}</em>`:''}</button>`;
+    }).join('')+`</div>`:'';
+    return `<li class="slot" data-state="${sel?st:'empty'}"><div class="slot-head"><svg class="ico" aria-hidden="true"><use href="#i-${k}"/></svg><span class="slot-label">${label}</span><div class="slot-btns"><button class="btn ${sel?'btn-ghost':'btn-primary'} btn-sm" type="button" data-act="cfg-open" data-slot="${k}" aria-expanded="${openSlot===k}">${openSlot===k?'Cerrar':sel?'Cambiar':'Elegir'}</button>${sel?`<button class="linkbtn" type="button" data-act="cfg-clear" data-slot="${k}">Quitar</button>`:''}</div><div class="slot-sel">${sel?`${sel.brand} ${sel.name}<small>${usd(sel.price)}</small>`:'<span style="color:var(--muted);font-weight:400">Sin elegir</span>'}</div></div>${mine.length?`<ul class="msgs">${mine.map(i=>`<li class="${i.level}">${i.msg}</li>`).join('')}</ul>`:''}${opts}</li>`;
+  }).join('');
+  // resumen
+  const chosen=SLOTS.filter(([k])=>cfg[k]).length, sum=cfgSum();
+  const errs=res.issues.filter(i=>i.level==='error').length, warns=res.issues.filter(i=>i.level==='warn').length;
+  const complete=chosen===SLOTS.length;
+  const disc=complete&&!errs?Math.round(sum*DISC):0;
+  const psu=cfg.psu?BY[cfg.psu]:null;
+  const ratio=psu&&res.load?Math.min(100,Math.round(res.load/psu.w*100)):0;
+  const mState=psu?(res.issues.some(i=>i.level==='error'&&i.slots.includes('psu'))?'error':res.issues.some(i=>i.level==='warn'&&i.slots.includes('psu'))?'warn':'ok'):'ok';
+  const stTxt=!chosen?['idle','Todavía no elegiste piezas.']:errs?['error',`${errs} ${errs===1?'problema':'problemas'} de compatibilidad. Resolvelos para poder comprar.`]:warns?['warn','Todo entra, pero revisá la fuente.']:complete?['ok','Todo compatible. Tu PC está lista para pedir.']:['ok',`Sin problemas hasta ahora. Faltan ${SLOTS.length-chosen} ${SLOTS.length-chosen===1?'pieza':'piezas'}.`];
+  $('#summary').innerHTML=`<h2>Tu PC</h2><div class="status ${stTxt[0]}">${stTxt[1]}</div><div class="lines"><div><span>Piezas (${chosen}/${SLOTS.length})</span><span>${usd(sum)}</span></div>${disc?`<div class="disc"><span>PC completa: 4 % off</span><span>−${usd(disc)}</span></div>`:''}<div class="tot"><span>Efectivo o transferencia</span><span>${usd(sum-disc)}</span></div><div class="mpl"><span>Con Mercado Pago</span><span>${usd(mp(sum-disc))}</span></div></div>${res.load?`<div><div class="meter ${mState}" role="img" aria-label="Consumo frente a la fuente"><i style="width:${psu?ratio:0}%"></i></div><p class="power" style="margin-top:6px">Consumo estimado ${res.load} W. Fuente recomendada: ${res.rec} W o más.${psu?` Elegiste ${psu.w} W.`:''}</p></div>`:''}<div class="stack"><button class="btn btn-primary" type="button" data-act="cfg-add" ${!chosen||errs?'disabled':''}>${complete?'Agregar PC al carrito':'Agregar piezas al carrito'}</button><button class="btn btn-ghost" type="button" data-act="cfg-reset" ${!chosen?'disabled':''}>Vaciar</button></div>`;
+}
+function cfgToCart(){
+  const res=analyze(cfg); if(res.issues.some(i=>i.level==='error')) return;
+  const keys=SLOTS.map(([k])=>k).filter(k=>cfg[k]);
+  if(keys.length===SLOTS.length){
+    const sum=cfgSum();
+    addItem({id:'build-'+keys.map(k=>cfg[k]).join('.'),name:'PC a medida',price:sum-Math.round(sum*DISC),detail:keys.map(k=>BY[cfg[k]].brand+' '+BY[cfg[k]].name).join(' · ')});
+    toast('PC completa agregada al carrito');
+  } else { keys.forEach(k=>{const p=BY[cfg[k]];addItem({id:p.id,name:p.brand+' '+p.name,price:p.price})}); toast('Piezas agregadas al carrito'); }
+}
+
+/* ---------- parte de pago ---------- */
+function buildPP(){
+  const v=id=>$('#'+id).value.trim();
+  const t=`Hola! Quiero cotizar un equipo en parte de pago.\n\nQuiero entregar: ${v('pp-tipo')}\nDetalle: ${v('pp-modelo')}\nAntigüedad: ${v('pp-edad')}\nEstado: ${v('pp-estado')}\nQuiero comprar: ${v('pp-quiero')||'a definir'}`;
+  $('#ppText').value=t; $('#ppWa').href=waLink(t); $('#ppOut').hidden=false;
+}
+
+/* ---------- presupuesto, comparador, modal, opiniones ---------- */
+const BUDGETS=[[0,700],[700,1200],[1200,2000],[2000,1e9]];
+const budLabel=([a,b])=>a===0?'Hasta '+usd(b):b>=1e9?'Más de '+usd(a):usd(a)+' a '+usd(b);
+const inBudget=pr=>pb<0||(prePrice(pr)>BUDGETS[pb][0]&&prePrice(pr)<=BUDGETS[pb][1]);
+function budgetBar(withAll){
+  const cnt=i=>PRE.filter(pr=>prePrice(pr)>BUDGETS[i][0]&&prePrice(pr)<=BUDGETS[i][1]).length;
+  return (withAll?`<button class="chip" type="button" data-act="budget" data-i="-1" aria-pressed="${pb<0}">Todas<small>${PRE.length}</small></button>`:'')+BUDGETS.map((b,i)=>`<button class="chip" type="button" data-act="budget" data-i="${i}" aria-pressed="${withAll&&pb===i}">${budLabel(b)}<small>${cnt(i)}</small></button>`).join('');
+}
+function renderPre(){
+  $('#budgetBar').innerHTML=budgetBar(true);
+  $('#homeBudget').innerHTML=budgetBar(false);
+  const l=PRE.filter(inBudget).sort((a,b)=>prePrice(a)-prePrice(b));
+  $('#preCount').textContent=l.length===1?'1 equipo':l.length+' equipos';
+  $('#preGrid').innerHTML=l.length?l.map(preHTML).join(''):'<div class="empty" style="grid-column:1/-1">No hay equipos en ese rango.</div>';
+}
+function renderReviews(){
+  $('#revWa').href=waLink('Hola! Quiero dejar mi opinión sobre mi compra: ');
+  $('#revGrid').innerHTML=REVIEWS.length?REVIEWS.map(r=>`<article class="rev"><span class="stars" role="img" aria-label="${r.stars} de 5">${'★'.repeat(r.stars)+'☆'.repeat(5-r.stars)}</span><p>${r.text}</p><b>${r.name}</b></article>`).join(''):'<div class="empty" style="grid-column:1/-1">Todavía no hay opiniones publicadas en esta tienda.</div>';
+}
+function cmpUpdate(){
+  $$('[data-act="cmp-toggle"]').forEach(b=>{const on=cmp.includes(b.dataset.id);b.setAttribute('aria-pressed',on);b.textContent=on?'Quitar de comparar':'Comparar'});
+  $('#cmpBar').hidden=!cmp.length;
+  $('#cmpTxt').textContent=cmp.length===1?'1 PC elegida. Sumá otra para comparar.':cmp.length+' PCs elegidas.';
+  $('#cmpGo').disabled=cmp.length<2;
+}
+let lastFocus=null;
+function openModal(title,html){lastFocus=document.activeElement;$('#mTitle').textContent=title;$('#mBody').innerHTML=html;$('#modal').hidden=false;$('#mscrim').hidden=false;$('#modal .modal-head .btn').focus();$('#modal').scrollTop=0}
+function closeModal(){$('#modal').hidden=true;$('#mscrim').hidden=true;if(lastFocus&&lastFocus.focus){try{lastFocus.focus()}catch(e){}}}
+function openCompare(){
+  const cols=cmp.map(id=>PRE.find(x=>x.id===id));
+  const row=(l,f)=>`<tr><th scope="row">${l}</th>${cols.map(pr=>`<td>${f(pr)}</td>`).join('')}</tr>`;
+  openModal('Comparar PCs',`<div class="tablewrap"><table class="cmp"><thead><tr><td></td>${cols.map(pr=>`<th scope="col" style="--neon:${pr.neon}">${pr.name}</th>`).join('')}</tr></thead><tbody>`
+   +row('Efectivo o transferencia',pr=>`<b>${usd(prePrice(pr))}</b>`)
+   +row('Con Mercado Pago',pr=>usd(mp(prePrice(pr))))
+   +row('Consumo estimado',pr=>analyze(pr.parts).load+' W')
+   +SLOTS.map(([k,l])=>row(l,pr=>{const p=BY[pr.parts[k]];return p.brand+' '+p.name})).join('')
+   +row('',pr=>`<button class="btn btn-primary btn-sm" type="button" data-act="pre-add" data-id="${pr.id}">Agregar al carrito</button>`)
+   +'</tbody></table></div>');
+}
+const EXAMPLE='<p class="note">Texto de ejemplo: reemplazalo por el de tu negocio y revisalo con un profesional antes de publicar.</p>';
+const LEGAL={
+  garantia:['Garantía','<p>Los equipos y componentes nuevos tienen garantía de 12 meses, y los usados de 90 días, según se indica en cada producto.</p><p>La garantía cubre fallas de fabricación. No cubre golpes, humedad, sobretensión ni mal uso.</p>'],
+  cambios:['Cambios y devoluciones','<p>Podés pedir un cambio o una devolución dentro del plazo que corresponda según la normativa de defensa del consumidor, con el producto sin uso y en su caja original.</p><p>Escribinos por WhatsApp con tu nombre y el producto, y coordinamos el retiro.</p>'],
+  privacidad:['Privacidad','<p>Usamos tus datos solo para responder tu consulta o gestionar tu pedido.</p><p>Esta web no guarda datos en un servidor: el carrito queda en tu propio navegador.</p>'],
+  terminos:['Términos y condiciones','<p>Los precios están expresados en dólares, con IVA incluido, y pueden cambiar sin aviso. Los precios en pesos se calculan con una cotización de referencia.</p><p>El stock y el plazo de entrega se confirman por WhatsApp al coordinar el pedido. Pagar con Mercado Pago puede tener un recargo.</p>']
+};
+function openLegal(k){
+  if(k==='arrepentimiento'){
+    openModal('Botón de arrepentimiento',`<p>Si te arrepentiste de una compra hecha a distancia, completá los datos y te preparamos el mensaje para enviarnos por WhatsApp.</p><form class="form" id="arrForm"><div class="field"><label for="ar-nombre">Tu nombre</label><input id="ar-nombre" type="text" required></div><div class="field"><label for="ar-pedido">Producto o número de pedido</label><input id="ar-pedido" type="text" required></div><div class="field"><label for="ar-motivo">Comentario (opcional)</label><textarea id="ar-motivo" rows="3"></textarea></div><button class="btn btn-primary" type="submit">Preparar mensaje</button><div class="out" id="arrOut" hidden><textarea id="arrText" readonly></textarea><a class="btn btn-primary btn-sm" id="arrWa" target="_blank" rel="noopener" href="#">Abrir en WhatsApp</a></div></form>${EXAMPLE}`);
+    return;
+  }
+  const [t,b]=LEGAL[k]; openModal(t,b+EXAMPLE);
+}
+function syncCur(){$('#curBtn').textContent=cur==='USD'?'Ver en $U':'Ver en US$';$('#curBtn').setAttribute('aria-label',cur==='USD'?'Ver precios en pesos uruguayos':'Ver precios en dólares')}
+function refreshAll(){renderHome();renderCart();route();syncCur()}
+function showWelcome(){
+  let seen=false; try{seen=sessionStorage.getItem('chasque-popup')==='1'}catch(e){}
+  if(seen||!$('#modal').hidden||!$('#drawer').hidden) return;
+  try{sessionStorage.setItem('chasque-popup','1')}catch(e){}
+  openModal('Un regalo para tu primera compra',`<p>Usá este cupón en el carrito y llevate ${Math.round(COUPON.pct*100)} % de descuento.</p><div class="coupon-code"><b>${COUPON.code}</b><button class="btn btn-primary btn-sm" type="button" data-act="copy-code">Copiar código</button></div><p class="power">Cupón de ejemplo. No acumulable con otras promociones. Una vez por cliente.</p>`);
+}
+
+/* ---------- rutas ---------- */
+const VIEWS=['inicio','catalogo','pcs-armadas','arma-tu-pc','parte-de-pago'];
+let curView=null;
+function route(){
+  let h=location.hash.slice(1); if(!VIEWS.includes(h)) h='inicio';
+  VIEWS.forEach(v=>{$('#v-'+v).hidden=v!==h});
+  $$('[data-nav]').forEach(a=>{if(a.dataset.nav===h)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  if(h==='catalogo'){syncCatalogUI();renderCatalog()}
+  if(h==='arma-tu-pc') renderConfig();
+  if(curView!==null&&curView!==h) window.scrollTo(0,0);
+  curView=h;
+}
+window.addEventListener('hashchange',route);
+
+/* ---------- eventos ---------- */
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]'); if(!el) return;
+  const a=el.dataset.act, id=el.dataset.id, slot=el.dataset.slot;
+  if(a==='add') addProduct(id);
+  else if(a==='cat'){cs.cat=el.dataset.cat;cs.brand='';cs.max=0;cs.cond='';cs.q='';gotoCatalog()}
+  else if(a==='chip'){cs.cat=el.dataset.cat;cs.brand='';cs.max=0;syncCatalogUI();renderCatalog()}
+  else if(a==='cart-open') openCart(true);
+  else if(a==='cart-close') openCart(false);
+  else if(a==='qty-inc'){const i=cart.find(x=>x.id===id);if(i){i.qty++;saveCart();renderCart()}}
+  else if(a==='qty-dec'){const i=cart.find(x=>x.id===id);if(i){i.qty--;if(i.qty<=0)cart=cart.filter(x=>x!==i);saveCart();renderCart()}}
+  else if(a==='remove'){cart=cart.filter(x=>x.id!==id);saveCart();renderCart()}
+  else if(a==='pay'){pay=el.dataset.m;renderCart()}
+  else if(a==='clear-cart'){cart=[];saveCart();renderCart()}
+  else if(a==='pre-add'){const pr=PRE.find(x=>x.id===id);addItem({id:'pre-'+pr.id,name:'PC '+pr.name,price:prePrice(pr),detail:SLOTS.map(([k])=>BY[pr.parts[k]].brand+' '+BY[pr.parts[k]].name).join(' · ')});toast('Agregada: PC '+pr.name)}
+  else if(a==='pre-custom'){const pr=PRE.find(x=>x.id===id);cfg={...pr.parts};loadedName=pr.name;openSlot=null;if(location.hash==='#arma-tu-pc')renderConfig();else location.hash='#arma-tu-pc'}
+  else if(a==='cfg-open'){openSlot=openSlot===slot?null:slot;renderConfig()}
+  else if(a==='cfg-pick'){cfg[slot]=id;openSlot=null;loadedName=null;renderConfig()}
+  else if(a==='cfg-clear'){cfg[slot]=null;loadedName=null;renderConfig()}
+  else if(a==='cfg-reset'){cfg={};openSlot=null;loadedName=null;renderConfig()}
+  else if(a==='cfg-add') cfgToCart();
+  else if(a==='cur'){cur=cur==='USD'?'UYU':'USD';try{localStorage.setItem('chasque-cur',cur)}catch(e){}refreshAll()}
+  else if(a==='budget'){pb=+el.dataset.i;renderPre();if(location.hash!=='#pcs-armadas')location.hash='#pcs-armadas'}
+  else if(a==='cmp-toggle'){if(cmp.includes(id))cmp=cmp.filter(x=>x!==id);else if(cmp.length>=3)toast('Podés comparar hasta 3 PCs');else cmp.push(id);cmpUpdate()}
+  else if(a==='cmp-open'){if(cmp.length>=2)openCompare()}
+  else if(a==='cmp-clear'){cmp=[];cmpUpdate()}
+  else if(a==='modal-close') closeModal();
+  else if(a==='legal') openLegal(el.dataset.k);
+  else if(a==='coupon-apply'){const v=(($('#cpn')||{}).value||'').trim();if(!v)couponMsg='Ingresá un código.';else if(norm(v)===norm(COUPON.code)){coupon=true;couponMsg='';toast('Cupón aplicado')}else couponMsg='Ese cupón no es válido.';renderCart()}
+  else if(a==='ship'){mode=el.dataset.m;renderCart()}
+  else if(a==='checkout-invalid'){tried=true;updateCheckout();const f=$('[data-c][aria-invalid="true"]');if(f)f.focus()}
+  else if(a==='coupon-remove'){coupon=false;couponMsg='';renderCart()}
+  else if(a==='copy-code'){const done=()=>toast('Código copiado: '+COUPON.code),fb=()=>toast('Tu código es '+COUPON.code);if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(COUPON.code).then(done,fb);else fb()}
+  else if(a==='copy'){
+    const ta=$('#ppText');
+    const fallback=()=>{ta.focus();ta.select();toast('Seleccionado: copialo con Ctrl+C')};
+    if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(()=>toast('Mensaje copiado'),fallback); else fallback();
+  }
+});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('#modal').hidden)closeModal();else if(!$('#drawer').hidden)openCart(false)});
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.c;if(!k)return;cust[k]=e.target.value;updateCheckout()});
+document.addEventListener('submit',e=>{if(e.target.id!=='arrForm')return;e.preventDefault();const v=id=>$('#'+id).value.trim();const t=`Hola! Quiero ejercer el arrepentimiento de compra.\nNombre: ${v('ar-nombre')}\nProducto o pedido: ${v('ar-pedido')}\nComentario: ${v('ar-motivo')||'-'}`;$('#arrText').value=t;$('#arrWa').href=waLink(t);$('#arrOut').hidden=false});
+$('#hsearch').addEventListener('submit',e=>{e.preventDefault();cs.q=$('#hq').value;cs.cat='all';cs.brand='';cs.max=0;cs.cond='';gotoCatalog()});
+$('#cq').addEventListener('input',e=>{cs.q=e.target.value;renderCatalog()});
+$('#cbrand').addEventListener('change',e=>{cs.brand=e.target.value;renderCatalog()});
+$('#ccond').addEventListener('change',e=>{cs.cond=e.target.value;renderCatalog()});
+$('#csort').addEventListener('change',e=>{cs.sort=e.target.value;renderCatalog()});
+$('#cmax').addEventListener('input',e=>{const r=e.target;cs.max=(+r.value>=+r.max)?0:+r.value;updMax();renderCatalog()});
+$('#ppForm').addEventListener('submit',e=>{e.preventDefault();buildPP()});
+
+$('#feeTxt').textContent=Math.round(MP_FEE*100)+' %';
+$('#rateTxt').textContent=RATE;
+renderHome(); renderCart(); route(); syncCur(); cmpUpdate();
+setTimeout(showWelcome,5000);
+})();
+</script>
+
+</body>
+</html>
